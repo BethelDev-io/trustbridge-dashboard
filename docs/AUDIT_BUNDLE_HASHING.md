@@ -19,6 +19,29 @@ This document describes how audit log bundles are hashed and exported.
 All errors are instances of `AuditExportError` with a stable `code` and
 `status` so API consumers and tests can assert on them.
 
+## `record*Audit` helper field contracts
+
+The following helpers in `src/lib/audit.ts` are covered by field-contract tests
+(`src/lib/__tests__/audit.record-helpers.test.ts`). Each test asserts the
+written `action`, `actor`, `organizationId`, and `metadata` fields, and that no
+secrets, tokens, or unmasked full addresses are persisted:
+
+| Helper | Action | Required fields |
+| --- | --- | --- |
+| `recordNetworkSwitchAudit` | `NETWORK_SWITCH` | `actor`, `organizationId`, `metadata.network` |
+| `recordRetentionDryRunAudit` | `RETENTION_DRY_RUN` | `actor`, `organizationId`, `metadata.retentionDays` |
+| `recordRegistrationDeleteAudit` | `REGISTRATION_DELETE` | `actor`, `organizationId`, `metadata.registrationId` |
+| `recordDlqReplayAudit` | `DLQ_REPLAY` | `actor`, `organizationId`, `metadata.dlqId` |
+| `recordCircuitBreakerForceOpenAudit` | `CIRCUIT_BREAKER_FORCE_OPEN` | `actor`, `organizationId`, `metadata.reason` |
+
+Contract guarantees enforced by the tests:
+
+- Missing `actor` or `organizationId` fails with a stable error rather than
+  writing an unattributable record.
+- Malformed or oversized metadata is rejected before persistence.
+- Sensitive values (secrets, tokens, full wallet/contract addresses) are
+  redacted or omitted per the existing redaction policy.
+
 ## Bundle hashing
 
 (Existing bundle hashing behavior is unchanged by this change.)
